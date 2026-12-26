@@ -1,5 +1,5 @@
 import unittest
-from app.services.email_service import parse_news_content
+from app.parser.news_parser import parse_news_content
 
 class TestParsing(unittest.TestCase):
 
@@ -17,7 +17,7 @@ class TestParsing(unittest.TestCase):
         self.assertEqual(len(news_items), 1)
         item = news_items[0]
         self.assertEqual(item['title'], "India tests Integrated Air Defence Weapon System, shoots 3 targets simultaneously 🚀🇮🇳")
-        self.assertIn("DRDO’s eye is sharp!", item['comment'])
+        self.assertIn("DRDO’s eye is sharp!", item['pov'])
         self.assertEqual(len(item['images']), 2)
         self.assertEqual(item['images'][0], "https://unsplash.com/photos/Y8riNmDqkCg")
         self.assertIn("#indiandefense", item['hashtags'])

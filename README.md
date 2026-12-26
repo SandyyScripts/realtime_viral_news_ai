@@ -1,92 +1,51 @@
-# Real-time Viral News AI
+# Real-time News Pipeline
 
-This project is a Python-based application that automates the process of fetching real-time viral news using the Perplexity AI API and sending it to a list of recipients via email. The application is designed to be deployed as a background worker on platforms like Render.
+A Python worker that reads RSS feeds, keeps the fresh stories, turns each one into a short post with an LLM, makes an image for it and emails the result.
 
-## Features
+## How it works
 
-- **Automated News Fetching:** Fetches the latest viral news from Perplexity AI at scheduled intervals.
-- **Email Delivery:** Sends the curated news to a list of recipients using a professional HTML template.
-- **Scheduled Jobs:** Runs automatically at predefined times (11 AM, 2 PM, 5 PM, 7 PM, 9 PM, 11 PM IST) using a scheduler.
-- **Robust and Production-Ready:** Includes features like centralized configuration, structured logging, and graceful error handling.
-- **Easy to Deploy:** Comes with a `Procfile` for easy deployment on platforms like Render.
+1. **Collect:** read RSS feeds for tech, fitness, stock market and astrology, and drop anything outside the time window. If a feed has no timestamp, the article page is checked for one.
+2. **Write:** send each story to OpenAI (`gpt-4o-mini`) for a headline, a short take and hashtags. Weak stories are filtered out.
+3. **Design:** generate a background with Gemini or FLUX, then render the post with an HTML template and Playwright. A gradient or fallback image is used if generation fails.
+4. **Send:** email the finished posts as an HTML digest.
 
-## Project Structure
+One run processes one batch and exits, so it can be scheduled with cron or a hosted job.
 
-```
-.
-├── app/
-│   ├── config.py           # Centralized configuration and logging setup
-│   ├── main.py             # Main job logic
-│   ├── services/
-│   │   ├── perplexity_service.py # Service for Perplexity AI API
-│   │   └── email_service.py    # Service for sending emails
-│   └── templates/
-│       └── email_template.html # HTML template for the email
-├── tests/
-│   └── test_parsing.py     # Unit tests for the parsing logic
-├── .env.example          # Example environment file
-├── .gitignore
-├── Procfile              # For deployment on Render
-├── README.md
-├── requirements.txt      # Python dependencies
-└── scheduler.py          # Scheduler to run the main job
+## Stack
+
+Python, OpenAI, Gemini, FLUX, feedparser, BeautifulSoup, Jinja2, Playwright, Pillow, Docker
+
+## Run it
+
+```bash
+git clone https://github.com/SandyyScripts/realtime_viral_news_ai.git
+cd realtime_viral_news_ai
+python -m venv venv && source venv/bin/activate
+pip install -r requirements.txt
+playwright install chromium
+cp .env.example .env   # add your keys
+python -m app.main
 ```
 
-## Setup and Installation
+Or with Docker:
 
-1.  **Clone the repository:**
-    ```bash
-    git clone <repository_url>
-    cd realtime_viral_news_ai
-    ```
-
-2.  **Create a virtual environment:**
-    ```bash
-    python -m venv venv
-    source venv/bin/activate  # On Windows, use `venv\Scripts\activate`
-    ```
-
-3.  **Install the dependencies:**
-    ```bash
-    pip install -r requirements.txt
-    ```
-
-4.  **Create and configure the `.env` file:**
-    Create a file named `.env` in the root directory of the project and add the following environment variables. You can use the `.env.example` file as a template.
-
-## Usage
-
-*   **To run the scheduler and start the application:**
-    ```bash
-    python scheduler.py
-    ```
-
-*   **To run the tests:**
-    ```bash
-    python -m unittest tests/test_parsing.py
-    ```
-
-## Deployment on Render
-
-1.  **Push your code to a GitHub repository.**
-2.  **Create a new "Background Worker" service on Render** and connect your GitHub repository.
-3.  **Set the "Start Command"** to `python scheduler.py`. Render should automatically detect the `Procfile`.
-4.  **Add your environment variables** from your `.env` file in the Render dashboard under the "Environment" section.
-5.  **Deploy** the service.
+```bash
+docker build -t news-pipeline .
+docker run --env-file .env news-pipeline
+```
 
 ## Configuration
 
-The following table lists all the environment variables used in this project:
+| Variable | Required | Purpose |
+|---|---|---|
+| `OPENAI_API_KEY` | Yes | Writes the posts |
+| `GOOGLE_API_KEY` or `NEBIUS_API_KEY` | One of them | Creates background images |
+| `EMAIL_USERNAME`, `EMAIL_PASSWORD` | Yes | Sender account. Use an app password for Gmail |
+| `EMAIL_TO` | Yes | Comma-separated recipients |
+| `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_FROM`, `EMAIL_SUBJECT` | No | Email settings, with Gmail defaults |
 
-| Variable              | Description                                                                 |
-| --------------------- | --------------------------------------------------------------------------- |
-| `PERPLEXITY_API_KEY`  | Your API key for the Perplexity AI API.                                     |
-| `PERPLEXITY_MODEL`    | (Optional) The Perplexity model to use. Defaults to `pplx-7b-online`.       |
-| `PROMPT`              | (Optional) The prompt to use for fetching news.                             |
-| `EMAIL_HOST`          | (Optional) The SMTP host for your email provider. Defaults to `smtp.gmail.com`. |
-| `EMAIL_PORT`          | (Optional) The SMTP port. Defaults to `465`.                                |
-| `EMAIL_USERNAME`      | The username for your email account.                                        |
-| `EMAIL_PASSWORD`      | The password or App Password for your email account.                        |
-| `EMAIL_FROM`          | The email address to send the emails from.                                  |
-| `EMAIL_TO`            | A comma-separated list of recipient email addresses.                        |
-| `EMAIL_SUBJECT`       | (Optional) The subject of the email.                                        |
+## Test
+
+```bash
+python -m unittest discover tests
+```
